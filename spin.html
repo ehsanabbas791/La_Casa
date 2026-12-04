@@ -459,6 +459,18 @@
     let currentRotation = 0;
     let spinning = false;
 
+    // إشارة «خلص اللف» للبوت: ما بتنبعت فور انتهاء الأنيميشن لأنو sendData بيسكّر الواجهة
+    // وبيخلّي الزبون ما يشوف النتيجة. بتنبعت لما يضغط «إغلاق» (أو احتياطياً بعد 12 ثانية).
+    // البوت ما بيثق بمحتوى الرسالة، بس بيستخدمها كإشارة ليبعت رسالة النتيجة المخزّنة بالسيرفر.
+    // (بتشتغل بس لما العجلة تنفتح من زر كيبورد، مو من زر inline.)
+    let spinDone = false, notified = false;
+    function notifyBot(){
+      if (!spinDone || notified || !tg) return;
+      notified = true;
+      try { tg.sendData(JSON.stringify({ event: "spin_complete" })); } catch (e) {}
+    }
+    window.__notifyBot = notifyBot;
+
     const eligible = !!payload.eligible && Number.isInteger(payload.land);
 
     if (eligible){
@@ -487,6 +499,11 @@
       setTimeout(() => {
         spinning = false;
         showResult(labels[index], isReal, prizeType);
+        // لفة حقيقية: نبلّغ البوت بعد ما يشوف النتيجة (زر الإغلاق)، أو احتياطياً بعد 12 ثانية
+        if (isReal) {
+          spinDone = true;
+          setTimeout(notifyBot, 12000);
+        }
       }, 4300);
     }
 
@@ -557,6 +574,8 @@
   }
 
   document.getElementById("closeBtn").addEventListener("click", () => {
+    // لفة حقيقية خلصت: بنبلّغ البوت (sendData بيسكّر الواجهة تلقائياً)
+    if (window.__notifyBot) window.__notifyBot();
     if (tg){ try { tg.close(); return; } catch(e){} }
     document.getElementById("resultOverlay").classList.remove("show");
   });
